@@ -3,781 +3,678 @@
 <html lang="uz">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Tuman-viloyat Bus Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BUS SIMULATOR - SAMARQAND</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#101820;color:white;
+ font-family:Arial,sans-serif;touch-action:none
+}
+#game{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+
+#loading{
+ position:fixed;inset:0;z-index:20;
+ background:linear-gradient(150deg,#17232d,#080d12);
+ display:flex;align-items:center;justify-content:center;
+ text-align:center;padding:25px
+}
+.load-content{width:min(520px,95%)}
+.logo{font-size:43px;letter-spacing:5px;font-weight:500}
+.subtitle{margin-top:34px;color:#aeb8c1;font-size:19px}
+.progress-bg{
+ height:15px;background:#26323b;border-radius:20px;
+ margin-top:34px;overflow:hidden
+}
+#progress{
+ width:0%;height:100%;border-radius:20px;
+ background:#31c9a5;transition:width .2s
+}
+#percent{font-size:38px;margin-top:30px}
+#loadStatus{font-size:19px;color:#bac3cb;margin-top:30px}
+#error{
+ color:#ffaaaa;font-size:17px;line-height:1.6;
+ margin-top:24px;overflow-wrap:anywhere
+}
+#rotate{
+ position:fixed;top:0;left:0;right:0;
+ background:#05090c;text-align:center;
+ padding:14px;z-index:10;font-size:16px
+}
+#hud{
+ position:fixed;inset:0;pointer-events:none;
+ display:none;z-index:5
+}
+#speed{
+ position:absolute;top:18px;left:18px;
+ background:#101820cc;padding:12px 17px;
+ border-radius:12px;font-size:20px
+}
+#cameraBtn{
+ position:absolute;right:15px;top:18px;
+ pointer-events:auto;background:#17232ddd;
+ border:1px solid #64717c;color:white;
+ padding:13px 18px;border-radius:12px;font-size:15px
+}
+#controls{
+ position:absolute;bottom:20px;left:0;right:0;
+ display:flex;justify-content:space-between;
+ align-items:flex-end;padding:0 18px;gap:10px
+}
+.control-group{display:flex;gap:10px;pointer-events:auto}
+.control{
+ width:65px;height:65px;border-radius:18px;
+ border:1px solid #ffffff55;
+ background:#17232dcc;color:white;
+ font-size:25px;touch-action:none
+}
+.control:active{background:#287e77}
+#pedals{display:flex;gap:10px;pointer-events:auto}
+#pedals button{
+ width:70px;height:85px;border-radius:15px;
+ border:1px solid #ffffff55;color:white;
+ font-size:16px;background:#17232ddd;
+ touch-action:none
+}
+#gas{background:#176b50dd!important}
+#brake{background:#8b3030dd!important}
+#hint{
+ position:absolute;bottom:125px;left:50%;
+ transform:translateX(-50%);
+ color:white;background:#101820bb;
+ padding:8px 13px;border-radius:9px;
+ font-size:12px;white-space:nowrap
+}
+@media(orientation:portrait){
+ #rotate{display:block}
+}
+@media(orientation:landscape){
+ #rotate{display:none}
+}
+</style>
 
 <script type="importmap">
 {
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-  }
+ "imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+ }
 }
 </script>
-
-<style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;height:100%;overflow:hidden;background:#171b1e;font-family:Arial,sans-serif;touch-action:none}
-#game{position:fixed;inset:0}
-canvas{display:block;width:100%;height:100%}
-#loading{position:fixed;inset:0;z-index:20;background:linear-gradient(#18232b,#080d12);color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
-#loading h1{font-size:25px;letter-spacing:2px}
-#loading p{color:#b9c4ca;font-size:14px}
-#progressOuter{width:75%;max-width:360px;height:9px;border-radius:20px;background:#34414a;overflow:hidden}
-#progress{width:0%;height:100%;background:#32c8a0;transition:width .2s}
-#percent{font-size:22px;font-weight:bold}
-#message{font-size:13px;color:#cbd5dc;text-align:center;padding:0 20px}
-#hud{display:none;position:fixed;inset:0;z-index:5;pointer-events:none;color:white}
-#topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start}
-.panel{background:#101820cc;border:1px solid #ffffff30;border-radius:12px;padding:10px 14px;font-size:14px}
-#speed{font-size:23px;font-weight:bold}
-#cameraButton{pointer-events:auto;border:0;border-radius:10px;background:#087e70;color:white;padding:12px 16px;font-weight:bold}
-#controls{position:absolute;bottom:18px;left:15px;right:15px;display:flex;justify-content:space-between;align-items:flex-end}
-.controlGroup{display:flex;gap:10px;pointer-events:auto}
-.control{width:62px;height:62px;border:1px solid #ffffff55;border-radius:15px;background:#14232dcc;color:white;font-size:23px;font-weight:bold;touch-action:none}
-.control:active{background:#087e70}
-#pedals{flex-direction:column}
-#pedals .control{width:75px;height:54px;font-size:15px}
-#error{display:none;color:#ffb2a8;max-width:85%;text-align:center;line-height:1.5}
-#rotateNotice{display:none;position:fixed;z-index:30;top:0;left:0;right:0;padding:8px;text-align:center;color:white;background:#000b;font-size:12px}
-@media(orientation:portrait){#rotateNotice{display:block}}
-</style>
 </head>
-<body>
 
+<body>
 <div id="game"></div>
 
-<div id="loading">
-<h1>BUS SIMULATOR</h1>
-<p>TUMAN-VILOYAT • SAMARQAND</p>
-<div id="progressOuter"><div id="progress"></div></div>
-<div id="percent">0%</div>
-<div id="message">O‘yin yuklanmoqda...</div>
-<div id="error"></div>
-</div>
+<div id="rotate">Telefonni gorizontal holatga aylantiring</div>
 
-<div id="rotateNotice">Telefonni gorizontal holatga aylantiring</div>
+<div id="loading">
+ <div class="load-content">
+  <div class="logo">BUS SIMULATOR</div>
+  <div class="subtitle">TUMAN-VILOYAT • SAMARQAND</div>
+  <div class="progress-bg"><div id="progress"></div></div>
+  <div id="percent">0%</div>
+  <div id="loadStatus">Avtobus modeli yuklanmoqda...</div>
+  <div id="error"></div>
+ </div>
+</div>
 
 <div id="hud">
-<div id="topbar">
-<div class="panel">
-<div id="speed">0 km/h</div>
-<div id="gear">D</div>
-</div>
-<button id="cameraButton">FPP / TPP</button>
-</div>
-<div id="controls">
-<div class="controlGroup">
-<button class="control" id="left">◀</button>
-<button class="control" id="right">▶</button>
-</div>
-<div class="controlGroup" id="pedals">
-<button class="control" id="gas">GAZ</button>
-<button class="control" id="brake">TORMOZ</button>
-</div>
-</div>
+ <div id="speed">0 km/h</div>
+ <button id="cameraBtn">FPP / TPP</button>
+ <div id="hint">Gaz bilan harakatlaning</div>
+
+ <div id="controls">
+  <div class="control-group">
+   <button class="control" id="left">◀</button>
+   <button class="control" id="right">▶</button>
+  </div>
+  <div id="pedals">
+   <button id="brake">TORMOZ</button>
+   <button id="gas">GAZ</button>
+  </div>
+ </div>
 </div>
 
 <script type="module">
-import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as THREE from "three";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 
-const $=id=>document.getElementById(id);
-const game=$('game');
+const game=document.getElementById("game");
+const loading=document.getElementById("loading");
+const progressBar=document.getElementById("progress");
+const percent=document.getElementById("percent");
+const loadStatus=document.getElementById("loadStatus");
+const errorBox=document.getElementById("error");
+const hud=document.getElementById("hud");
 
-let scene,camera,renderer,bus;
-let wheelPivots={};
-let wheelMeshes={};
-let wheelAxes={};
-let wheelBaseRotations={};
-let frontBaseQuaternions={};
-let driverMarker=null;
+let scene,camera,renderer;
+let bus=null;
+let busRoot=null;
+let wheels=[];
+let frontWheels=[];
+let cameraMode="TPP";
 
 let speed=0;
 let steering=0;
-let cameraMode='TPP';
-let cameraAngle=0;
-let cameraPitch=.12;
-let dragging=false;
-let lastX=0,lastY=0;
-let ready=false;
-let previousTime=0;
-let modelScale=1;
+let gas=false;
+let brake=false;
+let left=false;
+let right=false;
 
-const keys={
- left:false,
- right:false,
- gas:false,
- brake:false
-};
+let wheelRotation=0;
+let clock=new THREE.Clock();
 
-function setProgress(v,t){
- v=Math.max(0,Math.min(100,v));
- $('progress').style.width=v+'%';
- $('percent').textContent=Math.round(v)+'%';
- if(t)$('message').textContent=t;
+const MAX_SPEED=22;
+const ACCELERATION=8;
+const BRAKING=15;
+const FRICTION=2.5;
+
+function setProgress(value){
+ value=Math.max(0,Math.min(100,value));
+ progressBar.style.width=value+"%";
+ percent.textContent=Math.floor(value)+"%";
 }
 
-function showError(t){
- $('error').style.display='block';
- $('error').textContent=t;
- $('message').textContent='Yuklashda xatolik';
+function showError(message){
+ loadStatus.textContent="Yuklashda xatolik";
+ errorBox.textContent=message;
 }
 
-function createWorld(){
+function initScene(){
  scene=new THREE.Scene();
- scene.background=new THREE.Color(0x9cc8e0);
- scene.fog=new THREE.Fog(0x9cc8e0,65,180);
+ scene.background=new THREE.Color(0x9eb7c7);
+ scene.fog=new THREE.Fog(0x9eb7c7,80,180);
 
  camera=new THREE.PerspectiveCamera(
-  70,innerWidth/innerHeight,.1,300
+  70,window.innerWidth/window.innerHeight,0.1,500
  );
 
+ camera.position.set(0,5,9);
+
  renderer=new THREE.WebGLRenderer({
-  antialias:true,
-  powerPreference:'high-performance'
+  antialias:false,
+  powerPreference:"high-performance",
+  alpha:false
  });
 
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
- renderer.setSize(innerWidth,innerHeight);
- renderer.shadowMap.enabled=true;
- renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
+ renderer.setSize(window.innerWidth,window.innerHeight);
+ renderer.shadowMap.enabled=false;
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
- renderer.toneMappingExposure=1.1;
+ renderer.toneMappingExposure=1.15;
 
  game.appendChild(renderer.domElement);
 
- scene.add(new THREE.HemisphereLight(
-  0xe3f4ff,0x77705a,2
- ));
+ const ambient=new THREE.HemisphereLight(
+  0xffffff,0x58616b,2.1
+ );
+ scene.add(ambient);
 
- const sun=new THREE.DirectionalLight(0xfff2d5,2.5);
- sun.position.set(-35,55,25);
- sun.castShadow=true;
- sun.shadow.mapSize.set(1024,1024);
+ const sun=new THREE.DirectionalLight(0xffffff,2.2);
+ sun.position.set(-30,60,30);
  scene.add(sun);
 
+ createMap();
+}
+
+function createMap(){
  const ground=new THREE.Mesh(
   new THREE.PlaneGeometry(100,100),
-  new THREE.MeshStandardMaterial({
-   color:0x82945c,
-   roughness:1
-  })
+  new THREE.MeshStandardMaterial({color:0x65734f})
  );
-
  ground.rotation.x=-Math.PI/2;
- ground.position.y=-.12;
- ground.receiveShadow=true;
+ ground.position.y=-0.04;
  scene.add(ground);
 
+ // Betonka yo'li
  const road=new THREE.Mesh(
   new THREE.PlaneGeometry(8,100),
   new THREE.MeshStandardMaterial({
-   color:0x777b7d,
-   roughness:.95
+   color:0x555b60,roughness:1
   })
  );
-
  road.rotation.x=-Math.PI/2;
- road.position.y=-.035;
- road.receiveShadow=true;
+ road.position.y=0;
  scene.add(road);
 
+ // Yo'l chetlari
  for(const x of [-4.15,4.15]){
-  const edge=new THREE.Mesh(
-   new THREE.BoxGeometry(.3,.18,100),
-   new THREE.MeshStandardMaterial({color:0xaaa99d})
-  );
-
-  edge.position.set(x,0,0);
-  scene.add(edge);
- }
-
- for(let z=-47;z<50;z+=8){
   const line=new THREE.Mesh(
-   new THREE.BoxGeometry(.12,.025,4),
-   new THREE.MeshStandardMaterial({color:0xe9e5d3})
+   new THREE.BoxGeometry(.12,.025,100),
+   new THREE.MeshStandardMaterial({color:0xd9d9d9})
   );
-
-  line.position.set(0,.005,z);
+  line.position.set(x,.025,0);
   scene.add(line);
  }
 
- const treeMat=new THREE.MeshStandardMaterial({color:0x456d32});
- const trunkMat=new THREE.MeshStandardMaterial({color:0x68452b});
+ // Markaziy chiziqlar
+ for(let z=-47;z<50;z+=8){
+  const line=new THREE.Mesh(
+   new THREE.BoxGeometry(.12,.025,4),
+   new THREE.MeshStandardMaterial({color:0xf0e9c9})
+  );
+  line.position.set(0,.03,z);
+  scene.add(line);
+ }
 
- for(let i=0;i<22;i++){
-  const z=-48+i*4.5;
+ // Daraxtlar
+ const treeMaterial=new THREE.MeshStandardMaterial({
+  color:0x315c34
+ });
+ const trunkMaterial=new THREE.MeshStandardMaterial({
+  color:0x62472c
+ });
 
+ for(let i=0;i<20;i++){
   for(const side of [-1,1]){
-   const x=side*(8+(i%3)*2);
+   const z=-47+i*5;
 
    const trunk=new THREE.Mesh(
-    new THREE.CylinderGeometry(.16,.22,2.4,7),
-    trunkMat
+    new THREE.CylinderGeometry(.12,.18,2,6),
+    trunkMaterial
    );
-
-   trunk.position.set(x,1.2,z);
+   trunk.position.set(side*(8+Math.random()*3),1,z);
    scene.add(trunk);
 
    const leaves=new THREE.Mesh(
-    new THREE.SphereGeometry(1.35,8,7),
-    treeMat
+    new THREE.SphereGeometry(1.2,7,6),
+    treeMaterial
    );
-
-   leaves.position.set(x,3,z);
-   leaves.scale.set(1,1.15,1);
+   leaves.position.set(side*(8+Math.random()*3),2.6,z);
    scene.add(leaves);
   }
  }
 
- const poleMat=new THREE.MeshStandardMaterial({color:0x77736b});
+ // Elektr ustunlari
+ const poleMaterial=new THREE.MeshStandardMaterial({
+  color:0x777777
+ });
 
  for(let i=0;i<9;i++){
-  const z=-42+i*11;
-
   for(const side of [-1,1]){
-   const x=side*13;
-
    const pole=new THREE.Mesh(
-    new THREE.CylinderGeometry(.12,.17,8,7),
-    poleMat
+    new THREE.CylinderGeometry(.07,.1,7,6),
+    poleMaterial
    );
-
-   pole.position.set(x,4,z);
+   pole.position.set(side*13,3.5,-42+i*11);
    scene.add(pole);
-
-   const arm=new THREE.Mesh(
-    new THREE.BoxGeometry(3,.12,.12),
-    poleMat
-   );
-
-   arm.position.set(x,7.4,z);
-   scene.add(arm);
   }
  }
 }
 
-/* KUZOV RANGI */
-function recolorBody(){
- if(!bus)return;
-
- const whiteColor=new THREE.Color(0xe9e9e5);
-
- bus.traverse(obj=>{
+function updateMaterialStyle(root){
+ root.traverse(obj=>{
   if(!obj.isMesh)return;
 
-  const objectName=(obj.name||'').toLowerCase();
+  const materials=Array.isArray(obj.material)
+   ?obj.material:[obj.material];
 
-  // Faqat kuzovning asosiy meshlariga tegamiz.
-  const bodyObject=[
-   'chassis',
-   'doors'
-  ].includes(objectName);
+  for(const mat of materials){
+   if(!mat)continue;
 
-  if(!bodyObject)return;
+   const name=(mat.name||"").toLowerCase();
 
-  const original=Array.isArray(obj.material)
-   ? obj.material
-   : [obj.material];
-
-  const updated=original.map(mat=>{
-   if(!mat)return mat;
-
-   const name=(mat.name||'').toLowerCase();
-
-   const isBodyMaterial=[
-    'primary',
-    'chassis.1',
-    'chassis.2',
-    'chassis.3',
-    'chassis_rea.1',
-    'doors.2'
-   ].includes(name);
-
-   if(!isBodyMaterial)return mat;
-
-   const copy=mat.clone();
-   copy.color.copy(whiteColor);
-   copy.map=null;
-   copy.needsUpdate=true;
-
-   return copy;
-  });
-
-  obj.material=Array.isArray(obj.material)
-   ? updated
-   : updated[0];
+   // Faqat kuzovga tegishli materiallar.
+   if(
+    name.includes("metal_white") ||
+    name==="chassis.2"
+   ){
+    mat.color.set(0xe9eceb);
+    mat.needsUpdate=true;
+   }
+  }
  });
 }
 
-/* KO'K YON CHIZIQLARI */
-function addBlueStripes(){
- if(!bus)return;
+function addBlueStripes(root){
+ const box=new THREE.Box3().setFromObject(root);
+ const size=box.getSize(new THREE.Vector3());
+ const center=box.getCenter(new THREE.Vector3());
 
- const box=new THREE.Box3().setFromObject(bus);
- const size=new THREE.Vector3();
- box.getSize(size);
+ const width=size.x;
+ const height=size.y;
+ const length=size.z;
 
- const width=size.x/modelScale;
- const height=size.y/modelScale;
- const length=size.z/modelScale;
+ if(width<=0||height<=0||length<=0)return;
 
- const blue=new THREE.MeshStandardMaterial({
-  color:0x0879c9,
-  roughness:.5,
-  metalness:.05
+ const stripeMaterial=new THREE.MeshStandardMaterial({
+  color:0x1764a1,
+  roughness:.65
  });
 
- const lightBlue=new THREE.MeshStandardMaterial({
-  color:0x55b8ed,
-  roughness:.5
- });
-
- // Ikki yon uchun chiziqlar.
+ // Ikki yon tomonga ko'k chiziqlar.
  for(const side of [-1,1]){
-  const x=side*width*.37;
-
   const stripe=new THREE.Mesh(
-   new THREE.BoxGeometry(
-    .025/modelScale,
-    .15/modelScale,
-    length*.70
-   ),
-   blue
+   new THREE.BoxGeometry(.035,.17,length*.72),
+   stripeMaterial
   );
 
   stripe.position.set(
-   x,
-   height*.48,
-   0
+   center.x+side*(width*.5+.015),
+   box.min.y+height*.61,
+   center.z
   );
 
-  stripe.name='custom_blue_side_stripe';
-  bus.add(stripe);
-
-  const thin=new THREE.Mesh(
-   new THREE.BoxGeometry(
-    .028/modelScale,
-    .045/modelScale,
-    length*.70
-   ),
-   lightBlue
-  );
-
-  thin.position.set(
-   x,
-   height*.48-.12/modelScale,
-   0
-  );
-
-  thin.name='custom_light_blue_stripe';
-  bus.add(thin);
+  root.add(stripe);
  }
 }
 
-/* G'ILDIRAKLAR */
-function findWheels(){
+function findWheelObjects(root){
+ wheels=[];
+ frontWheels=[];
+
  const names=[
-  'wheel_lf',
-  'wheel_rf',
-  'wheel_lb',
-  'wheel_rb'
+  "wheel_lf_dummy",
+  "wheel_rf_dummy",
+  "wheel_lb_dummy",
+  "wheel_rb_dummy"
  ];
 
- const pivotNames={
-  wheel_lf:'wheel_lf_dummy',
-  wheel_rf:'wheel_rf_dummy',
-  wheel_lb:'wheel_lb_dummy',
-  wheel_rb:'wheel_rb_dummy'
- };
+ names.forEach(name=>{
+  const pivot=root.getObjectByName(name);
 
- bus.traverse(obj=>{
-  if(names.includes(obj.name)){
-   wheelMeshes[obj.name]=obj;
-  }
+  if(pivot){
+   wheels.push(pivot);
 
-  for(const key of names){
-   if(obj.name===pivotNames[key]){
-    wheelPivots[key]=obj;
+   if(name==="wheel_lf_dummy"||name==="wheel_rf_dummy"){
+    frontWheels.push(pivot);
    }
   }
  });
 
- for(const key of names){
-  const mesh=wheelMeshes[key];
+ // Dummy topilmasa, bevosita g'ildirak meshlarini izlash.
+ if(wheels.length===0){
+  const fallback=[
+   "wheel_lf","wheel_rf","wheel_lb","wheel_rb"
+  ];
 
-  if(!mesh)continue;
-
-  mesh.updateMatrix();
-
-  const geometry=mesh.geometry;
-
-  if(!geometry.boundingBox){
-   geometry.computeBoundingBox();
-  }
-
-  const b=geometry.boundingBox;
-  const sx=b.max.x-b.min.x;
-  const sy=b.max.y-b.min.y;
-  const sz=b.max.z-b.min.z;
-
-  // G'ildirakning eng ingichka o'qi uning aylanish o'qi.
-  let axis='x';
-  if(sy<sx&&sy<sz)axis='y';
-  else if(sz<sx&&sz<sy)axis='z';
-
-  wheelAxes[key]=axis;
-
-  wheelBaseRotations[key]={
-   x:mesh.rotation.x,
-   y:mesh.rotation.y,
-   z:mesh.rotation.z
-  };
-
-  if(wheelPivots[key]){
-   frontBaseQuaternions[key]=
-    wheelPivots[key].quaternion.clone();
-  }
- }
-
- console.log('G‘ildirak meshlar:',Object.keys(wheelMeshes));
- console.log('G‘ildirak pivotlar:',Object.keys(wheelPivots));
- console.log('G‘ildirak o‘qlari:',wheelAxes);
-}
-
-/* HAYDOVCHI KAMERASI */
-function findDriverPosition(){
- const marker=bus.getObjectByName('ped_frontseat');
-
- if(marker){
-  driverMarker=marker;
-  console.log('Haydovchi marker topildi:',marker.name);
- }else{
-  driverMarker=null;
-  console.warn('ped_frontseat topilmadi. Zaxira FPP koordinatasi ishlatiladi.');
+  fallback.forEach(name=>{
+   const obj=root.getObjectByName(name);
+   if(obj)wheels.push(obj);
+  });
  }
 }
 
 function loadBus(){
  const loader=new GLTFLoader();
- const url='./assets/bus.glb?v=3';
 
- loader.load(url,gltf=>{
-  bus=gltf.scene;
+ // Brauzerda to'g'ridan-to'g'ri yuklangan manzil bilan bir xil.
+ const url=new URL("./assets/bus.glb",window.location.href).href;
 
-  const originalBox=new THREE.Box3().setFromObject(bus);
-  const originalSize=new THREE.Vector3();
-  originalBox.getSize(originalSize);
+ console.log("BUS MODEL URL:",url);
 
-  if(!originalSize.y||!originalSize.x||!originalSize.z){
-   showError('Avtobus o‘lchamini aniqlab bo‘lmadi.');
-   return;
-  }
+ loadStatus.textContent="Avtobus modeli yuklanmoqda...";
+ errorBox.textContent="";
+ setProgress(0);
 
-  modelScale=3.3/originalSize.y;
-  bus.scale.setScalar(modelScale);
+ loader.load(
+  url,
 
-  const scaledBox=new THREE.Box3().setFromObject(bus);
-  const center=new THREE.Vector3();
-  scaledBox.getCenter(center);
+  function(gltf){
+   try{
+    bus=gltf.scene;
+    busRoot=new THREE.Group();
+    busRoot.add(bus);
 
-  bus.position.x=-center.x;
-  bus.position.y=-scaledBox.min.y;
-  bus.position.z=8;
+    // Modelni standart o'lchamga moslashtirish.
+    let bounds=new THREE.Box3().setFromObject(bus);
+    let size=bounds.getSize(new THREE.Vector3());
 
-  bus.traverse(obj=>{
-   if(obj.isMesh){
-    obj.castShadow=true;
-    obj.receiveShadow=true;
+    if(size.y>0){
+     const scale=3.3/size.y;
+     bus.scale.setScalar(scale);
+    }
+
+    bounds.setFromObject(bus);
+    const center=bounds.getCenter(new THREE.Vector3());
+
+    bus.position.x-=center.x;
+    bus.position.z-=center.z;
+    bus.position.y-=bounds.min.y;
+
+    scene.add(busRoot);
+
+    updateMaterialStyle(bus);
+    addBlueStripes(bus);
+    findWheelObjects(bus);
+
+    busRoot.position.set(0,0,0);
+
+    setProgress(100);
+    loadStatus.textContent="Avtobus tayyor!";
+    errorBox.textContent="";
+
+    setTimeout(()=>{
+     loading.style.display="none";
+     hud.style.display="block";
+    },500);
+
+    console.log("BUS LOADED SUCCESSFULLY");
+    console.log("WHEELS FOUND:",wheels.length);
+
+   }catch(err){
+    console.error("MODEL SETUP ERROR:",err);
+    showError("Modelni sahnaga joylash xatoligi: "+err.message);
    }
-  });
+  },
 
-  scene.add(bus);
-  bus.updateMatrixWorld(true);
+  function(xhr){
+   if(xhr.lengthComputable&&xhr.total>0){
+    const value=(xhr.loaded/xhr.total)*95;
+    setProgress(value);
+   }else{
+    loadStatus.textContent="Model fayli o'qilmoqda...";
+   }
+  },
 
-  recolorBody();
-  addBlueStripes();
-  findWheels();
-  findDriverPosition();
+  function(err){
+   console.error("GLB LOAD ERROR:",err);
+   console.error("MODEL URL:",url);
 
-  ready=true;
-  setProgress(100,'O‘yin tayyor!');
+   let message="Noma'lum yuklash xatoligi";
 
-  setTimeout(()=>{
-   $('loading').style.display='none';
-   $('hud').style.display='block';
-   updateCamera();
-  },500);
+   if(err&&err.message){
+    message=err.message;
+   }
 
- },xhr=>{
-  if(xhr.total>0){
-   setProgress(
-    15+(xhr.loaded/xhr.total)*80,
-    'Avtobus modeli yuklanmoqda...'
-   );
-  }else{
-   setProgress(25,'Avtobus modeli yuklanmoqda...');
+   showError("Model yuklanmadi: "+message);
   }
- },err=>{
-  console.error(err);
-  showError('Model yuklanmadi. assets/bus.glb manzilini tekshiring.');
- });
-}
-
-/* KAMERA */
-function updateCamera(){
- if(!bus)return;
-
- bus.updateMatrixWorld(true);
-
- if(cameraMode==='FPP'){
-  let eye=new THREE.Vector3();
-
-  if(driverMarker){
-   driverMarker.getWorldPosition(eye);
-   eye.y+=.12;
-  }else{
-   eye.set(
-    bus.position.x+.42,
-    bus.position.y+2.05,
-    bus.position.z-2.1
-   );
-  }
-
-  camera.position.copy(eye);
-
-  const direction=new THREE.Vector3(
-   Math.sin(cameraAngle),
-   Math.sin(cameraPitch),
-   -Math.cos(cameraAngle)
-  );
-
-  direction.applyQuaternion(bus.quaternion);
-
-  camera.lookAt(
-   camera.position.clone().add(direction)
-  );
-
- }else{
-  const offset=new THREE.Vector3(
-   Math.sin(cameraAngle)*10,
-   4.5+cameraPitch*5,
-   Math.cos(cameraAngle)*10
-  );
-
-  offset.applyQuaternion(bus.quaternion);
-
-  camera.position.copy(bus.position).add(offset);
-
-  camera.lookAt(
-   bus.position.x,
-   bus.position.y+1.8,
-   bus.position.z
-  );
- }
-}
-
-function switchCamera(){
- cameraMode=cameraMode==='FPP'?'TPP':'FPP';
- $('cameraButton').textContent=cameraMode;
- updateCamera();
-}
-
-$('cameraButton').addEventListener('click',switchCamera);
-
-/* KAMERA BURISH */
-game.addEventListener('pointerdown',e=>{
- if(e.target.closest('button'))return;
-
- dragging=true;
- lastX=e.clientX;
- lastY=e.clientY;
-});
-
-window.addEventListener('pointerup',()=>{
- dragging=false;
-});
-
-window.addEventListener('pointercancel',()=>{
- dragging=false;
-});
-
-window.addEventListener('pointermove',e=>{
- if(!dragging||!ready)return;
-
- const dx=e.clientX-lastX;
- const dy=e.clientY-lastY;
-
- cameraAngle-=dx*.006;
-
- cameraPitch=THREE.MathUtils.clamp(
-  cameraPitch+dy*.003,
-  -.35,
-  .65
  );
+}
 
- lastX=e.clientX;
- lastY=e.clientY;
-});
+function setCameraMode(){
+ cameraMode=cameraMode==="TPP"?"FPP":"TPP";
+ document.getElementById("cameraBtn").textContent=
+  cameraMode==="TPP"?"TPP kamera":"FPP kamera";
+}
 
-/* BOSHQARUV */
-function holdButton(id,key){
- const button=$(id);
+document.getElementById("cameraBtn").addEventListener(
+ "click",setCameraMode
+);
 
- button.addEventListener('pointerdown',e=>{
+function bindHold(id,callback){
+ const element=document.getElementById(id);
+
+ element.addEventListener("pointerdown",e=>{
   e.preventDefault();
-  keys[key]=true;
+  callback(true);
  });
 
- const release=()=>keys[key]=false;
+ element.addEventListener("pointerup",e=>{
+  e.preventDefault();
+  callback(false);
+ });
 
- button.addEventListener('pointerup',release);
- button.addEventListener('pointerleave',release);
- button.addEventListener('pointercancel',release);
+ element.addEventListener("pointercancel",()=>{
+  callback(false);
+ });
+
+ element.addEventListener("pointerleave",()=>{
+  callback(false);
+ });
 }
 
-holdButton('left','left');
-holdButton('right','right');
-holdButton('gas','gas');
-holdButton('brake','brake');
+bindHold("gas",v=>gas=v);
+bindHold("brake",v=>brake=v);
+bindHold("left",v=>left=v);
+bindHold("right",v=>right=v);
 
-window.addEventListener('keydown',e=>{
- if(e.key==='ArrowLeft'||e.key==='a')keys.left=true;
- if(e.key==='ArrowRight'||e.key==='d')keys.right=true;
- if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;
- if(e.key==='ArrowDown'||e.key==='s')keys.brake=true;
+window.addEventListener("keydown",e=>{
+ if(e.key==="ArrowUp"||e.key==="w")gas=true;
+ if(e.key==="ArrowDown"||e.key==="s")brake=true;
+ if(e.key==="ArrowLeft"||e.key==="a")left=true;
+ if(e.key==="ArrowRight"||e.key==="d")right=true;
 });
 
-window.addEventListener('keyup',e=>{
- if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
- if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
- if(e.key==='ArrowUp'||e.key==='w')keys.gas=false;
- if(e.key==='ArrowDown'||e.key==='s')keys.brake=false;
+window.addEventListener("keyup",e=>{
+ if(e.key==="ArrowUp"||e.key==="w")gas=false;
+ if(e.key==="ArrowDown"||e.key==="s")brake=false;
+ if(e.key==="ArrowLeft"||e.key==="a")left=false;
+ if(e.key==="ArrowRight"||e.key==="d")right=false;
 });
 
-/* AVTOBUS HARAKATI */
-function update(delta){
- if(!bus||!ready)return;
+function updateBus(delta){
+ if(!busRoot)return;
 
- if(keys.gas){
-  speed+=5*delta;
+ if(gas){
+  speed+=ACCELERATION*delta;
  }else{
-  speed-=1.5*delta;
+  speed-=FRICTION*delta;
  }
 
- if(keys.brake){
-  speed-=12*delta;
+ if(brake){
+  speed-=BRAKING*delta;
  }
 
- speed=THREE.MathUtils.clamp(speed,0,65);
+ speed=THREE.MathUtils.clamp(speed,0,MAX_SPEED);
 
- steering=0;
+ const steeringInput=(right?1:0)-(left?1:0);
 
- if(keys.left)steering=1;
- if(keys.right)steering=-1;
-
- const distance=speed*delta*.12;
-
- if(speed>.1){
-  bus.rotation.y+=
-   steering*delta*Math.min(speed/12,1.5);
-
-  bus.position.x+=Math.sin(bus.rotation.y)*distance;
-  bus.position.z-=Math.cos(bus.rotation.y)*distance;
- }
-
- /* G'ILDIRAKLARNING AYLANISHI */
- const radius=.48;
- const spin=distance/radius;
-
- for(const key of Object.keys(wheelMeshes)){
-  const wheel=wheelMeshes[key];
-  const axis=wheelAxes[key];
-
-  if(!wheel||!axis)continue;
-
-  wheel.rotation[axis]=
-   wheelBaseRotations[key][axis]-spin;
- }
-
- /* OLD G'ILDIRAKLARNING BURILISHI */
- for(const key of ['wheel_lf','wheel_rf']){
-  const pivot=wheelPivots[key];
-
-  if(!pivot||!frontBaseQuaternions[key])continue;
-
-  const steerAngle=steering*.32;
-
-  const steerRotation=new THREE.Quaternion()
-   .setFromAxisAngle(
-    new THREE.Vector3(0,1,0),
-    steerAngle
-   );
-
-  pivot.quaternion.copy(frontBaseQuaternions[key]);
-  pivot.quaternion.multiply(steerRotation);
- }
-
- bus.position.x=THREE.MathUtils.clamp(
-  bus.position.x,-42,42
+ steering=THREE.MathUtils.lerp(
+  steering,steeringInput,.12
  );
 
- bus.position.z=THREE.MathUtils.clamp(
-  bus.position.z,-48,48
+ const steeringAngle=steering*.48;
+
+ busRoot.rotation.y+=
+  steeringAngle*(speed/MAX_SPEED)*delta;
+
+ // Avtobus old tomoni -Z.
+ const direction=new THREE.Vector3(0,0,-1);
+ direction.applyQuaternion(busRoot.quaternion);
+
+ busRoot.position.addScaledVector(direction,speed*delta);
+
+ // Sinov xaritasi chegaralari.
+ busRoot.position.x=THREE.MathUtils.clamp(
+  busRoot.position.x,-35,35
  );
 
- $('speed').textContent=Math.round(speed)+' km/h';
+ busRoot.position.z=THREE.MathUtils.clamp(
+  busRoot.position.z,-46,46
+ );
 
- updateCamera();
+ // G'ildiraklar aylanishi.
+ wheelRotation+=speed*delta*1.4;
+
+ wheels.forEach(wheel=>{
+  if(wheel.name.includes("dummy")){
+   wheel.rotation.x=wheelRotation;
+  }else{
+   wheel.rotation.x=wheelRotation;
+  }
+ });
+
+ // Old g'ildiraklarni burish.
+ frontWheels.forEach(wheel=>{
+  wheel.rotation.y=steeringAngle;
+ });
+
+ document.getElementById("speed").textContent=
+  Math.round(speed*3.6)+" km/h";
 }
 
-/* ASOSIY SIKL */
-function animate(time){
+function updateCamera(){
+ if(!busRoot||!bus)return;
+
+ const busBox=new THREE.Box3().setFromObject(bus);
+ const size=busBox.getSize(new THREE.Vector3());
+
+ if(cameraMode==="FPP"){
+  // Haydovchi ko'ziga yaqin taxminiy nuqta.
+  const localCamera=new THREE.Vector3(
+   -size.x*.18,
+   size.y*.55,
+   -size.z*.27
+  );
+
+  const worldCamera=bus.localToWorld(localCamera);
+
+  const lookDirection=new THREE.Vector3(
+   0,0,-1
+  ).applyQuaternion(busRoot.quaternion);
+
+  camera.position.copy(worldCamera);
+
+  const target=worldCamera.clone().add(
+   lookDirection.multiplyScalar(12)
+  );
+
+  camera.lookAt(target);
+
+ }else{
+  const behind=new THREE.Vector3(
+   0,size.y*.85,size.z*1.8
+  );
+
+  behind.applyQuaternion(busRoot.quaternion);
+
+  const target=busRoot.position.clone();
+  target.y+=size.y*.45;
+
+  const cameraPosition=busRoot.position.clone().add(behind);
+
+  camera.position.lerp(cameraPosition,.12);
+  camera.lookAt(target);
+ }
+}
+
+function animate(){
  requestAnimationFrame(animate);
 
- const delta=Math.min(
-  (time-previousTime)/1000||0,
-  .04
- );
+ const delta=Math.min(clock.getDelta(),.05);
 
- previousTime=time;
-
- if(ready)update(delta);
+ if(busRoot){
+  updateBus(delta);
+  updateCamera();
+ }
 
  renderer.render(scene,camera);
 }
 
-window.addEventListener('resize',()=>{
+window.addEventListener("resize",()=>{
  if(!camera||!renderer)return;
 
- camera.aspect=innerWidth/innerHeight;
+ camera.aspect=window.innerWidth/window.innerHeight;
  camera.updateProjectionMatrix();
 
- renderer.setSize(innerWidth,innerHeight);
+ renderer.setSize(window.innerWidth,window.innerHeight);
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));
 });
 
-/* ISHGA TUSHIRISH */
-function start(){
- try{
-  setProgress(5,'Grafika tizimi ishga tushmoqda...');
-
-  createWorld();
-
-  setProgress(15,'Xarita tayyorlanmoqda...');
-
-  loadBus();
-
-  requestAnimationFrame(animate);
-
- }catch(err){
-  console.error(err);
-  showError('O‘yinni ishga tushirishda xatolik: '+err.message);
- }
+try{
+ initScene();
+ loadBus();
+ animate();
+}catch(err){
+ console.error("GAME START ERROR:",err);
+ showError("O'yinni ishga tushirish xatoligi: "+err.message);
 }
-
-start();
 </script>
 </body>
 </html>
