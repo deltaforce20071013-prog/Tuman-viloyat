@@ -86,15 +86,30 @@ const $=id=>document.getElementById(id);
 const game=$('game');
 
 let scene,camera,renderer,bus;
-let wheels={};
-let speed=0,steering=0;
+let wheelPivots={};
+let wheelMeshes={};
+let wheelAxes={};
+let wheelBaseRotations={};
+let frontBaseQuaternions={};
+let driverMarker=null;
+
+let speed=0;
+let steering=0;
 let cameraMode='TPP';
-let cameraAngle=0,cameraPitch=0.12;
-let dragging=false,lastX=0,lastY=0;
+let cameraAngle=0;
+let cameraPitch=.12;
+let dragging=false;
+let lastX=0,lastY=0;
 let ready=false;
 let previousTime=0;
+let modelScale=1;
 
-const keys={left:false,right:false,gas:false,brake:false};
+const keys={
+ left:false,
+ right:false,
+ gas:false,
+ brake:false
+};
 
 function setProgress(v,t){
  v=Math.max(0,Math.min(100,v));
@@ -114,12 +129,15 @@ function createWorld(){
  scene.background=new THREE.Color(0x9cc8e0);
  scene.fog=new THREE.Fog(0x9cc8e0,65,180);
 
- camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,300);
+ camera=new THREE.PerspectiveCamera(
+  70,innerWidth/innerHeight,.1,300
+ );
 
  renderer=new THREE.WebGLRenderer({
   antialias:true,
   powerPreference:'high-performance'
  });
+
  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
  renderer.setSize(innerWidth,innerHeight);
  renderer.shadowMap.enabled=true;
@@ -127,9 +145,12 @@ function createWorld(){
  renderer.outputColorSpace=THREE.SRGBColorSpace;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;
  renderer.toneMappingExposure=1.1;
+
  game.appendChild(renderer.domElement);
 
- scene.add(new THREE.HemisphereLight(0xe3f4ff,0x77705a,2));
+ scene.add(new THREE.HemisphereLight(
+  0xe3f4ff,0x77705a,2
+ ));
 
  const sun=new THREE.DirectionalLight(0xfff2d5,2.5);
  sun.position.set(-35,55,25);
@@ -139,8 +160,12 @@ function createWorld(){
 
  const ground=new THREE.Mesh(
   new THREE.PlaneGeometry(100,100),
-  new THREE.MeshStandardMaterial({color:0x82945c,roughness:1})
+  new THREE.MeshStandardMaterial({
+   color:0x82945c,
+   roughness:1
+  })
  );
+
  ground.rotation.x=-Math.PI/2;
  ground.position.y=-.12;
  ground.receiveShadow=true;
@@ -148,8 +173,12 @@ function createWorld(){
 
  const road=new THREE.Mesh(
   new THREE.PlaneGeometry(8,100),
-  new THREE.MeshStandardMaterial({color:0x777b7d,roughness:.95})
+  new THREE.MeshStandardMaterial({
+   color:0x777b7d,
+   roughness:.95
+  })
  );
+
  road.rotation.x=-Math.PI/2;
  road.position.y=-.035;
  road.receiveShadow=true;
@@ -160,6 +189,7 @@ function createWorld(){
    new THREE.BoxGeometry(.3,.18,100),
    new THREE.MeshStandardMaterial({color:0xaaa99d})
   );
+
   edge.position.set(x,0,0);
   scene.add(edge);
  }
@@ -169,6 +199,7 @@ function createWorld(){
    new THREE.BoxGeometry(.12,.025,4),
    new THREE.MeshStandardMaterial({color:0xe9e5d3})
   );
+
   line.position.set(0,.005,z);
   scene.add(line);
  }
@@ -178,17 +209,23 @@ function createWorld(){
 
  for(let i=0;i<22;i++){
   const z=-48+i*4.5;
+
   for(const side of [-1,1]){
    const x=side*(8+(i%3)*2);
+
    const trunk=new THREE.Mesh(
-    new THREE.CylinderGeometry(.16,.22,2.4,7),trunkMat
+    new THREE.CylinderGeometry(.16,.22,2.4,7),
+    trunkMat
    );
+
    trunk.position.set(x,1.2,z);
    scene.add(trunk);
 
    const leaves=new THREE.Mesh(
-    new THREE.SphereGeometry(1.35,8,7),treeMat
+    new THREE.SphereGeometry(1.35,8,7),
+    treeMat
    );
+
    leaves.position.set(x,3,z);
    leaves.scale.set(1,1.15,1);
    scene.add(leaves);
@@ -196,104 +233,258 @@ function createWorld(){
  }
 
  const poleMat=new THREE.MeshStandardMaterial({color:0x77736b});
+
  for(let i=0;i<9;i++){
   const z=-42+i*11;
+
   for(const side of [-1,1]){
    const x=side*13;
+
    const pole=new THREE.Mesh(
-    new THREE.CylinderGeometry(.12,.17,8,7),poleMat
+    new THREE.CylinderGeometry(.12,.17,8,7),
+    poleMat
    );
+
    pole.position.set(x,4,z);
    scene.add(pole);
 
    const arm=new THREE.Mesh(
-    new THREE.BoxGeometry(3,.12,.12),poleMat
+    new THREE.BoxGeometry(3,.12,.12),
+    poleMat
    );
+
    arm.position.set(x,7.4,z);
    scene.add(arm);
   }
  }
 }
 
-// Oqish kuzov va ko'k rangli yon chiziqlar
-function applyBusStyle(){
+/* KUZOV RANGI */
+function recolorBody(){
  if(!bus)return;
+
+ const whiteColor=new THREE.Color(0xe9e9e5);
 
  bus.traverse(obj=>{
   if(!obj.isMesh)return;
 
-  const n=(obj.name||'').toLowerCase();
+  const objectName=(obj.name||'').toLowerCase();
 
-  // Shina qora rangini saqlash
-  if(n.includes('wheel'))return;
+  // Faqat kuzovning asosiy meshlariga tegamiz.
+  const bodyObject=[
+   'chassis',
+   'doors'
+  ].includes(objectName);
 
-  // Faqat kuzov deb taxmin qilingan qismlar.
-  // Original teksturalar va salon materiallari saqlanadi.
+  if(!bodyObject)return;
+
+  const original=Array.isArray(obj.material)
+   ? obj.material
+   : [obj.material];
+
+  const updated=original.map(mat=>{
+   if(!mat)return mat;
+
+   const name=(mat.name||'').toLowerCase();
+
+   const isBodyMaterial=[
+    'primary',
+    'chassis.1',
+    'chassis.2',
+    'chassis.3',
+    'chassis_rea.1',
+    'doors.2'
+   ].includes(name);
+
+   if(!isBodyMaterial)return mat;
+
+   const copy=mat.clone();
+   copy.color.copy(whiteColor);
+   copy.map=null;
+   copy.needsUpdate=true;
+
+   return copy;
+  });
+
+  obj.material=Array.isArray(obj.material)
+   ? updated
+   : updated[0];
  });
+}
 
- // Yon chiziqlar: dekorativ chiziqlar.
- // Ular modelga biriktiriladi, model bilan birga harakatlanadi.
- const blueMat=new THREE.MeshStandardMaterial({
+/* KO'K YON CHIZIQLARI */
+function addBlueStripes(){
+ if(!bus)return;
+
+ const box=new THREE.Box3().setFromObject(bus);
+ const size=new THREE.Vector3();
+ box.getSize(size);
+
+ const width=size.x/modelScale;
+ const height=size.y/modelScale;
+ const length=size.z/modelScale;
+
+ const blue=new THREE.MeshStandardMaterial({
   color:0x0879c9,
-  roughness:.55,
-  metalness:.08
+  roughness:.5,
+  metalness:.05
  });
 
- const lightBlueMat=new THREE.MeshStandardMaterial({
+ const lightBlue=new THREE.MeshStandardMaterial({
   color:0x55b8ed,
-  roughness:.6
+  roughness:.5
  });
 
- // Model o'lchamiga mos taxminiy yon chiziq joylari.
- // Model o'lchamlari va kuzov geometriyasiga qarab keyin aniq sozlanadi.
- const stripeData=[
-  {x:-1.04,y:1.28,z:-.45,len:4.6},
-  {x:1.04,y:1.28,z:-.45,len:4.6}
- ];
+ // Ikki yon uchun chiziqlar.
+ for(const side of [-1,1]){
+  const x=side*width*.37;
 
- for(const d of stripeData){
   const stripe=new THREE.Mesh(
-   new THREE.BoxGeometry(.025,.16,d.len),
-   blueMat
+   new THREE.BoxGeometry(
+    .025/modelScale,
+    .15/modelScale,
+    length*.70
+   ),
+   blue
   );
-  stripe.position.set(d.x,d.y,d.z);
+
+  stripe.position.set(
+   x,
+   height*.48,
+   0
+  );
+
+  stripe.name='custom_blue_side_stripe';
   bus.add(stripe);
 
   const thin=new THREE.Mesh(
-   new THREE.BoxGeometry(.028,.045,d.len),
-   lightBlueMat
+   new THREE.BoxGeometry(
+    .028/modelScale,
+    .045/modelScale,
+    length*.70
+   ),
+   lightBlue
   );
-  thin.position.set(d.x,d.y-.13,d.z);
+
+  thin.position.set(
+   x,
+   height*.48-.12/modelScale,
+   0
+  );
+
+  thin.name='custom_light_blue_stripe';
   bus.add(thin);
+ }
+}
+
+/* G'ILDIRAKLAR */
+function findWheels(){
+ const names=[
+  'wheel_lf',
+  'wheel_rf',
+  'wheel_lb',
+  'wheel_rb'
+ ];
+
+ const pivotNames={
+  wheel_lf:'wheel_lf_dummy',
+  wheel_rf:'wheel_rf_dummy',
+  wheel_lb:'wheel_lb_dummy',
+  wheel_rb:'wheel_rb_dummy'
+ };
+
+ bus.traverse(obj=>{
+  if(names.includes(obj.name)){
+   wheelMeshes[obj.name]=obj;
+  }
+
+  for(const key of names){
+   if(obj.name===pivotNames[key]){
+    wheelPivots[key]=obj;
+   }
+  }
+ });
+
+ for(const key of names){
+  const mesh=wheelMeshes[key];
+
+  if(!mesh)continue;
+
+  mesh.updateMatrix();
+
+  const geometry=mesh.geometry;
+
+  if(!geometry.boundingBox){
+   geometry.computeBoundingBox();
+  }
+
+  const b=geometry.boundingBox;
+  const sx=b.max.x-b.min.x;
+  const sy=b.max.y-b.min.y;
+  const sz=b.max.z-b.min.z;
+
+  // G'ildirakning eng ingichka o'qi uning aylanish o'qi.
+  let axis='x';
+  if(sy<sx&&sy<sz)axis='y';
+  else if(sz<sx&&sz<sy)axis='z';
+
+  wheelAxes[key]=axis;
+
+  wheelBaseRotations[key]={
+   x:mesh.rotation.x,
+   y:mesh.rotation.y,
+   z:mesh.rotation.z
+  };
+
+  if(wheelPivots[key]){
+   frontBaseQuaternions[key]=
+    wheelPivots[key].quaternion.clone();
+  }
+ }
+
+ console.log('G‘ildirak meshlar:',Object.keys(wheelMeshes));
+ console.log('G‘ildirak pivotlar:',Object.keys(wheelPivots));
+ console.log('G‘ildirak o‘qlari:',wheelAxes);
+}
+
+/* HAYDOVCHI KAMERASI */
+function findDriverPosition(){
+ const marker=bus.getObjectByName('ped_frontseat');
+
+ if(marker){
+  driverMarker=marker;
+  console.log('Haydovchi marker topildi:',marker.name);
+ }else{
+  driverMarker=null;
+  console.warn('ped_frontseat topilmadi. Zaxira FPP koordinatasi ishlatiladi.');
  }
 }
 
 function loadBus(){
  const loader=new GLTFLoader();
- const url=new URL('./assets/bus.glb',location.href).href;
+ const url='./assets/bus.glb?v=3';
 
  loader.load(url,gltf=>{
   bus=gltf.scene;
 
-  const box=new THREE.Box3().setFromObject(bus);
-  const size=new THREE.Vector3();
-  box.getSize(size);
+  const originalBox=new THREE.Box3().setFromObject(bus);
+  const originalSize=new THREE.Vector3();
+  originalBox.getSize(originalSize);
 
-  if(!size.y||!size.x||!size.z){
+  if(!originalSize.y||!originalSize.x||!originalSize.z){
    showError('Avtobus o‘lchamini aniqlab bo‘lmadi.');
    return;
   }
 
-  const scale=3.3/size.y;
-  bus.scale.setScalar(scale);
+  modelScale=3.3/originalSize.y;
+  bus.scale.setScalar(modelScale);
 
-  const newBox=new THREE.Box3().setFromObject(bus);
+  const scaledBox=new THREE.Box3().setFromObject(bus);
   const center=new THREE.Vector3();
-  newBox.getCenter(center);
+  scaledBox.getCenter(center);
 
-  bus.position.x-=center.x;
-  bus.position.y-=newBox.min.y;
-  bus.position.z-=center.z;
+  bus.position.x=-center.x;
+  bus.position.y=-scaledBox.min.y;
   bus.position.z=8;
 
   bus.traverse(obj=>{
@@ -303,19 +494,13 @@ function loadBus(){
    }
   });
 
-  // GLB faylidagi g'ildirak pivotlarini topish
-  const wheelNames=['wheel_lf','wheel_rf','wheel_lb','wheel_rb'];
-
-  bus.traverse(obj=>{
-   if(wheelNames.includes(obj.name)){
-    wheels[obj.name]=obj;
-   }
-  });
-
-  applyBusStyle();
   scene.add(bus);
+  bus.updateMatrixWorld(true);
 
-  console.log('Topilgan g‘ildiraklar:',Object.keys(wheels));
+  recolorBody();
+  addBlueStripes();
+  findWheels();
+  findDriverPosition();
 
   ready=true;
   setProgress(100,'O‘yin tayyor!');
@@ -323,11 +508,15 @@ function loadBus(){
   setTimeout(()=>{
    $('loading').style.display='none';
    $('hud').style.display='block';
+   updateCamera();
   },500);
 
  },xhr=>{
   if(xhr.total>0){
-   setProgress(15+(xhr.loaded/xhr.total)*80,'Avtobus modeli yuklanmoqda...');
+   setProgress(
+    15+(xhr.loaded/xhr.total)*80,
+    'Avtobus modeli yuklanmoqda...'
+   );
   }else{
    setProgress(25,'Avtobus modeli yuklanmoqda...');
   }
@@ -337,32 +526,56 @@ function loadBus(){
  });
 }
 
+/* KAMERA */
 function updateCamera(){
  if(!bus)return;
 
+ bus.updateMatrixWorld(true);
+
  if(cameraMode==='FPP'){
-  // Haydovchi o'rindig'i tomoni.
-  // Modelning old qismi -Z yo'nalishida.
-  const localEye=new THREE.Vector3(.48,1.72,-2.0);
-  localEye.applyQuaternion(bus.quaternion);
-  camera.position.copy(bus.position).add(localEye);
+  let eye=new THREE.Vector3();
+
+  if(driverMarker){
+   driverMarker.getWorldPosition(eye);
+   eye.y+=.12;
+  }else{
+   eye.set(
+    bus.position.x+.42,
+    bus.position.y+2.05,
+    bus.position.z-2.1
+   );
+  }
+
+  camera.position.copy(eye);
 
   const direction=new THREE.Vector3(
    Math.sin(cameraAngle),
    Math.sin(cameraPitch),
    -Math.cos(cameraAngle)
   );
+
   direction.applyQuaternion(bus.quaternion);
-  camera.lookAt(camera.position.clone().add(direction));
+
+  camera.lookAt(
+   camera.position.clone().add(direction)
+  );
+
  }else{
   const offset=new THREE.Vector3(
    Math.sin(cameraAngle)*10,
    4.5+cameraPitch*5,
    Math.cos(cameraAngle)*10
   );
+
   offset.applyQuaternion(bus.quaternion);
+
   camera.position.copy(bus.position).add(offset);
-  camera.lookAt(bus.position.x,1.8,bus.position.z);
+
+  camera.lookAt(
+   bus.position.x,
+   bus.position.y+1.8,
+   bus.position.z
+  );
  }
 }
 
@@ -371,39 +584,60 @@ function switchCamera(){
  $('cameraButton').textContent=cameraMode;
  updateCamera();
 }
+
 $('cameraButton').addEventListener('click',switchCamera);
 
-// Ekranni surish orqali kamera aylantirish
+/* KAMERA BURISH */
 game.addEventListener('pointerdown',e=>{
+ if(e.target.closest('button'))return;
+
  dragging=true;
  lastX=e.clientX;
  lastY=e.clientY;
 });
-window.addEventListener('pointerup',()=>dragging=false);
-window.addEventListener('pointercancel',()=>dragging=false);
+
+window.addEventListener('pointerup',()=>{
+ dragging=false;
+});
+
+window.addEventListener('pointercancel',()=>{
+ dragging=false;
+});
 
 window.addEventListener('pointermove',e=>{
  if(!dragging||!ready)return;
+
  const dx=e.clientX-lastX;
  const dy=e.clientY-lastY;
+
  cameraAngle-=dx*.006;
- cameraPitch=THREE.MathUtils.clamp(cameraPitch+dy*.003,-.35,.65);
+
+ cameraPitch=THREE.MathUtils.clamp(
+  cameraPitch+dy*.003,
+  -.35,
+  .65
+ );
+
  lastX=e.clientX;
  lastY=e.clientY;
 });
 
-// Boshqaruv tugmalari
+/* BOSHQARUV */
 function holdButton(id,key){
- const b=$(id);
- b.addEventListener('pointerdown',e=>{
+ const button=$(id);
+
+ button.addEventListener('pointerdown',e=>{
   e.preventDefault();
   keys[key]=true;
  });
+
  const release=()=>keys[key]=false;
- b.addEventListener('pointerup',release);
- b.addEventListener('pointerleave',release);
- b.addEventListener('pointercancel',release);
+
+ button.addEventListener('pointerup',release);
+ button.addEventListener('pointerleave',release);
+ button.addEventListener('pointercancel',release);
 }
+
 holdButton('left','left');
 holdButton('right','right');
 holdButton('gas','gas');
@@ -415,6 +649,7 @@ window.addEventListener('keydown',e=>{
  if(e.key==='ArrowUp'||e.key==='w')keys.gas=true;
  if(e.key==='ArrowDown'||e.key==='s')keys.brake=true;
 });
+
 window.addEventListener('keyup',e=>{
  if(e.key==='ArrowLeft'||e.key==='a')keys.left=false;
  if(e.key==='ArrowRight'||e.key==='d')keys.right=false;
@@ -422,87 +657,127 @@ window.addEventListener('keyup',e=>{
  if(e.key==='ArrowDown'||e.key==='s')keys.brake=false;
 });
 
+/* AVTOBUS HARAKATI */
 function update(delta){
  if(!bus||!ready)return;
 
- if(keys.gas)speed+=5*delta;
- else speed-=1.5*delta;
+ if(keys.gas){
+  speed+=5*delta;
+ }else{
+  speed-=1.5*delta;
+ }
 
- if(keys.brake)speed-=12*delta;
+ if(keys.brake){
+  speed-=12*delta;
+ }
+
  speed=THREE.MathUtils.clamp(speed,0,65);
 
  steering=0;
+
  if(keys.left)steering=1;
  if(keys.right)steering=-1;
 
- const moving=speed>.1;
  const distance=speed*delta*.12;
 
- if(moving){
-  bus.rotation.y+=steering*delta*Math.min(speed/12,1.5);
+ if(speed>.1){
+  bus.rotation.y+=
+   steering*delta*Math.min(speed/12,1.5);
+
   bus.position.x+=Math.sin(bus.rotation.y)*distance;
   bus.position.z-=Math.cos(bus.rotation.y)*distance;
  }
 
- // G'ildirak aylanishi.
- // Harakat masofasi va g'ildirak radiusi taxminiy.
- const wheelRadius=.48;
- const spin=distance/wheelRadius;
+ /* G'ILDIRAKLARNING AYLANISHI */
+ const radius=.48;
+ const spin=distance/radius;
 
- for(const name of ['wheel_lf','wheel_rf','wheel_lb','wheel_rb']){
-  const wheel=wheels[name];
-  if(!wheel)continue;
+ for(const key of Object.keys(wheelMeshes)){
+  const wheel=wheelMeshes[key];
+  const axis=wheelAxes[key];
 
-  // GLB modelidagi g'ildirak pivotining aylanishi
-  wheel.rotation.x-=spin;
+  if(!wheel||!axis)continue;
+
+  wheel.rotation[axis]=
+   wheelBaseRotations[key][axis]-spin;
  }
 
- // Old g'ildiraklarni burish
- const frontSteer=steering*.32;
- for(const name of ['wheel_lf','wheel_rf']){
-  const wheel=wheels[name];
-  if(wheel){
-   wheel.rotation.y=frontSteer;
-  }
+ /* OLD G'ILDIRAKLARNING BURILISHI */
+ for(const key of ['wheel_lf','wheel_rf']){
+  const pivot=wheelPivots[key];
+
+  if(!pivot||!frontBaseQuaternions[key])continue;
+
+  const steerAngle=steering*.32;
+
+  const steerRotation=new THREE.Quaternion()
+   .setFromAxisAngle(
+    new THREE.Vector3(0,1,0),
+    steerAngle
+   );
+
+  pivot.quaternion.copy(frontBaseQuaternions[key]);
+  pivot.quaternion.multiply(steerRotation);
  }
 
- bus.position.x=THREE.MathUtils.clamp(bus.position.x,-42,42);
- bus.position.z=THREE.MathUtils.clamp(bus.position.z,-48,48);
+ bus.position.x=THREE.MathUtils.clamp(
+  bus.position.x,-42,42
+ );
+
+ bus.position.z=THREE.MathUtils.clamp(
+  bus.position.z,-48,48
+ );
 
  $('speed').textContent=Math.round(speed)+' km/h';
+
  updateCamera();
 }
 
+/* ASOSIY SIKL */
 function animate(time){
  requestAnimationFrame(animate);
- const delta=Math.min((time-previousTime)/1000||0,.04);
+
+ const delta=Math.min(
+  (time-previousTime)/1000||0,
+  .04
+ );
+
  previousTime=time;
 
  if(ready)update(delta);
+
  renderer.render(scene,camera);
 }
 
 window.addEventListener('resize',()=>{
  if(!camera||!renderer)return;
+
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
+
  renderer.setSize(innerWidth,innerHeight);
 });
 
+/* ISHGA TUSHIRISH */
 function start(){
  try{
   setProgress(5,'Grafika tizimi ishga tushmoqda...');
+
   createWorld();
+
   setProgress(15,'Xarita tayyorlanmoqda...');
+
   loadBus();
+
   requestAnimationFrame(animate);
+
  }catch(err){
   console.error(err);
   showError('O‘yinni ishga tushirishda xatolik: '+err.message);
  }
 }
+
 start();
 </script>
 </body>
 </html>
-
