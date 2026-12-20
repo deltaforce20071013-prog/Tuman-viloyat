@@ -6,6 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tuman-viloyat Bus Simulator</title>
 
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
 <style>
 * {
   box-sizing: border-box;
@@ -177,12 +186,6 @@ canvas {
   line-height: 1.5;
 }
 
-@media (orientation: portrait) {
-  #rotateNotice {
-    display: block;
-  }
-}
-
 #rotateNotice {
   display: none;
   position: fixed;
@@ -196,6 +199,12 @@ canvas {
   background: #000b;
   font-size: 12px;
 }
+
+@media (orientation: portrait) {
+  #rotateNotice {
+    display: block;
+  }
+}
 </style>
 </head>
 
@@ -206,13 +215,17 @@ canvas {
 <div id="loading">
   <h1>BUS SIMULATOR</h1>
   <p>TUMAN-VILOYAT • SAMARQAND</p>
-  <div id="progressOuter"><div id="progress"></div></div>
+  <div id="progressOuter">
+    <div id="progress"></div>
+  </div>
   <div id="percent">0%</div>
   <div id="message">O‘yin yuklanmoqda...</div>
   <div id="error"></div>
 </div>
 
-<div id="rotateNotice">Telefonni gorizontal holatga aylantiring</div>
+<div id="rotateNotice">
+  Telefonni gorizontal holatga aylantiring
+</div>
 
 <div id="hud">
   <div id="topbar">
@@ -237,11 +250,8 @@ canvas {
 </div>
 
 <script type="module">
-import * as THREE from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-
-import { GLTFLoader } from
-'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const game = document.getElementById('game');
 const loading = document.getElementById('loading');
@@ -251,9 +261,12 @@ const message = document.getElementById('message');
 const errorBox = document.getElementById('error');
 const hud = document.getElementById('hud');
 
-let scene, camera, renderer, bus;
+let scene;
+let camera;
+let renderer;
+let bus;
+
 let speed = 0;
-let acceleration = 0;
 let steering = 0;
 let cameraMode = 'TPP';
 let cameraAngle = 0;
@@ -274,16 +287,29 @@ function setProgress(value, text) {
   value = Math.max(0, Math.min(100, value));
   progress.style.width = value + '%';
   percent.textContent = Math.round(value) + '%';
-  if (text) message.textContent = text;
+
+  if (text) {
+    message.textContent = text;
+  }
+}
+
+function showError(text) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = text;
+  message.textContent = 'Yuklashda xatolik';
 }
 
 function createWorld() {
   scene = new THREE.Scene();
+
   scene.background = new THREE.Color(0x9cc8e0);
   scene.fog = new THREE.Fog(0x9cc8e0, 65, 180);
 
   camera = new THREE.PerspectiveCamera(
-    70, innerWidth / innerHeight, 0.1, 300
+    70,
+    innerWidth / innerHeight,
+    0.1,
+    300
   );
 
   renderer = new THREE.WebGLRenderer({
@@ -291,26 +317,41 @@ function createWorld() {
     powerPreference: 'high-performance'
   });
 
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, 1.5)
+  );
+
   renderer.setSize(innerWidth, innerHeight);
+
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
 
   game.appendChild(renderer.domElement);
 
-  const hemi = new THREE.HemisphereLight(0xe3f4ff, 0x77705a, 2);
+  const hemi = new THREE.HemisphereLight(
+    0xe3f4ff,
+    0x77705a,
+    2
+  );
+
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xfff2d5, 2.5);
+  const sun = new THREE.DirectionalLight(
+    0xfff2d5,
+    2.5
+  );
+
   sun.position.set(-35, 55, 25);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
+
   scene.add(sun);
 
-  // 100 x 100 metrli qishloq hududi
+  // Yer
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(100, 100),
     new THREE.MeshStandardMaterial({
@@ -318,9 +359,11 @@ function createWorld() {
       roughness: 1
     })
   );
+
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.12;
   ground.receiveShadow = true;
+
   scene.add(ground);
 
   // Betonka yo'li
@@ -331,33 +374,42 @@ function createWorld() {
       roughness: 0.95
     })
   );
+
   road.rotation.x = -Math.PI / 2;
   road.position.y = -0.035;
   road.receiveShadow = true;
+
   scene.add(road);
 
   // Yo'l chetlari
   for (const x of [-4.15, 4.15]) {
     const edge = new THREE.Mesh(
       new THREE.BoxGeometry(0.3, 0.18, 100),
-      new THREE.MeshStandardMaterial({ color: 0xaaa99d })
+      new THREE.MeshStandardMaterial({
+        color: 0xaaa99d
+      })
     );
+
     edge.position.set(x, 0, 0);
     edge.castShadow = true;
+
     scene.add(edge);
   }
 
-  // Markaziy yo'l chizig'i
+  // Markaziy chiziqlar
   for (let z = -47; z < 50; z += 8) {
     const line = new THREE.Mesh(
       new THREE.BoxGeometry(0.12, 0.025, 4),
-      new THREE.MeshStandardMaterial({ color: 0xe9e5d3 })
+      new THREE.MeshStandardMaterial({
+        color: 0xe9e5d3
+      })
     );
+
     line.position.set(0, 0.005, z);
     scene.add(line);
   }
 
-  // Beton yo'l chetidagi daraxtlar
+  // Daraxtlar
   const treeMaterial = new THREE.MeshStandardMaterial({
     color: 0x456d32,
     roughness: 1
@@ -374,9 +426,12 @@ function createWorld() {
       const x = side * (8 + (i % 3) * 2);
 
       const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.22, 2.4, 7),
+        new THREE.CylinderGeometry(
+          0.16, 0.22, 2.4, 7
+        ),
         trunkMaterial
       );
+
       trunk.position.set(x, 1.2, z);
       scene.add(trunk);
 
@@ -384,9 +439,11 @@ function createWorld() {
         new THREE.SphereGeometry(1.35, 8, 7),
         treeMaterial
       );
+
       leaves.position.set(x, 3, z);
       leaves.scale.set(1, 1.15, 1);
       leaves.castShadow = true;
+
       scene.add(leaves);
     }
   }
@@ -403,9 +460,12 @@ function createWorld() {
       const x = side * 13;
 
       const pole = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.17, 8, 7),
+        new THREE.CylinderGeometry(
+          0.12, 0.17, 8, 7
+        ),
         poleMaterial
       );
+
       pole.position.set(x, 4, z);
       scene.add(pole);
 
@@ -413,6 +473,7 @@ function createWorld() {
         new THREE.BoxGeometry(3, 0.12, 0.12),
         poleMaterial
       );
+
       arm.position.set(x, 7.4, z);
       scene.add(arm);
     }
@@ -422,27 +483,39 @@ function createWorld() {
 function loadBus() {
   const loader = new GLTFLoader();
 
-  loader.load(
+  const modelURL = new URL(
     './assets/bus.glb',
+    window.location.href
+  ).href;
+
+  console.log('Avtobus manzili:', modelURL);
+
+  loader.load(
+    modelURL,
 
     (gltf) => {
       bus = gltf.scene;
 
       const box = new THREE.Box3().setFromObject(bus);
       const size = new THREE.Vector3();
+
       box.getSize(size);
 
       if (!size.y || !size.x || !size.z) {
-        showError('Avtobus modelining o‘lchamini aniqlab bo‘lmadi.');
+        showError(
+          'Avtobus modelining o‘lchamini aniqlab bo‘lmadi.'
+        );
         return;
       }
 
-      // Modelni taxminan 3.3 metr balandlikka moslash
+      // Model o'lchamini moslashtirish
       const scale = 3.3 / size.y;
+
       bus.scale.setScalar(scale);
 
       const newBox = new THREE.Box3().setFromObject(bus);
       const center = new THREE.Vector3();
+
       newBox.getCenter(center);
 
       bus.position.x -= center.x;
@@ -461,6 +534,7 @@ function loadBus() {
       scene.add(bus);
 
       setProgress(100, 'O‘yin tayyor!');
+
       ready = true;
 
       setTimeout(() => {
@@ -471,37 +545,42 @@ function loadBus() {
 
     (xhr) => {
       if (xhr.total > 0) {
-        const value = 15 + (xhr.loaded / xhr.total) * 80;
-        setProgress(value, 'Avtobus modeli yuklanmoqda...');
+        const value =
+          15 + (xhr.loaded / xhr.total) * 80;
+
+        setProgress(
+          value,
+          'Avtobus modeli yuklanmoqda...'
+        );
       } else {
-        setProgress(25, 'Avtobus modeli yuklanmoqda...');
+        setProgress(
+          25,
+          'Avtobus modeli yuklanmoqda...'
+        );
       }
     },
 
     (err) => {
-      console.error(err);
+      console.error('GLB yuklash xatosi:', err);
+
       showError(
-        'Model yuklanmadi. GitHub Pages manzili va assets/bus.glb yo‘lini tekshiring.'
+        'Model yuklanmadi. GitHub Pages manzili yoki assets/bus.glb yo‘lini tekshiring.'
       );
     }
   );
 }
 
-function showError(text) {
-  errorBox.style.display = 'block';
-  errorBox.textContent = text;
-  message.textContent = 'Yuklashda xatolik';
-}
-
 function updateCamera() {
   if (!bus) return;
 
-  const target = new THREE.Vector3();
-
   if (cameraMode === 'FPP') {
-    target.set(0, 2.35, -0.2);
+    const target = new THREE.Vector3(
+      0, 2.35, -0.2
+    );
+
     target.applyQuaternion(bus.quaternion);
     target.add(bus.position);
+
     camera.position.copy(target);
 
     const direction = new THREE.Vector3(
@@ -511,7 +590,11 @@ function updateCamera() {
     );
 
     direction.applyQuaternion(bus.quaternion);
-    camera.lookAt(camera.position.clone().add(direction));
+
+    camera.lookAt(
+      camera.position.clone().add(direction)
+    );
+
   } else {
     const distance = 10;
     const height = 4.5;
@@ -523,53 +606,64 @@ function updateCamera() {
     );
 
     offset.applyQuaternion(bus.quaternion);
+
     camera.position.copy(bus.position).add(offset);
-    camera.lookAt(bus.position.x, 1.8, bus.position.z);
+
+    camera.lookAt(
+      bus.position.x,
+      1.8,
+      bus.position.z
+    );
   }
 }
 
 function switchCamera() {
-  cameraMode = cameraMode === 'FPP' ? 'TPP' : 'FPP';
-  document.getElementById('cameraButton').textContent =
-    cameraMode === 'FPP' ? 'FPP' : 'TPP';
+  cameraMode =
+    cameraMode === 'FPP' ? 'TPP' : 'FPP';
+
+  document.getElementById(
+    'cameraButton'
+  ).textContent = cameraMode;
 }
 
-document.getElementById('cameraButton').addEventListener(
-  'click', switchCamera
-);
+document.getElementById(
+  'cameraButton'
+).addEventListener('click', switchCamera);
 
-// Kamera uchun ekranni surish
-rendererPointerSetup();
+// Kamera aylantirish
+game.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
 
-function rendererPointerSetup() {
-  game.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
-  });
+window.addEventListener('pointerup', () => {
+  dragging = false;
+});
 
-  window.addEventListener('pointerup', () => {
-    dragging = false;
-  });
+window.addEventListener('pointercancel', () => {
+  dragging = false;
+});
 
-  window.addEventListener('pointermove', (e) => {
-    if (!dragging || !ready) return;
+window.addEventListener('pointermove', (e) => {
+  if (!dragging || !ready) return;
 
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
 
-    cameraAngle -= dx * 0.006;
-    cameraPitch = Math.max(
-      -0.35,
-      Math.min(0.65, cameraPitch + dy * 0.003)
-    );
+  cameraAngle -= dx * 0.006;
 
-    lastX = e.clientX;
-    lastY = e.clientY;
-  });
-}
+  cameraPitch = THREE.MathUtils.clamp(
+    cameraPitch + dy * 0.003,
+    -0.35,
+    0.65
+  );
 
-// Sensorli boshqaruv tugmalari
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+// Sensorli tugmalar
 function holdButton(id, key) {
   const button = document.getElementById(id);
 
@@ -578,7 +672,9 @@ function holdButton(id, key) {
     keys[key] = true;
   });
 
-  const release = () => keys[key] = false;
+  const release = () => {
+    keys[key] = false;
+  };
 
   button.addEventListener('pointerup', release);
   button.addEventListener('pointerleave', release);
@@ -590,18 +686,41 @@ holdButton('right', 'right');
 holdButton('gas', 'gas');
 holdButton('brake', 'brake');
 
+// Klaviatura boshqaruvi
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
-  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
-  if (e.key === 'ArrowUp' || e.key === 'w') keys.gas = true;
-  if (e.key === 'ArrowDown' || e.key === 's') keys.brake = true;
+  if (e.key === 'ArrowLeft' || e.key === 'a') {
+    keys.left = true;
+  }
+
+  if (e.key === 'ArrowRight' || e.key === 'd') {
+    keys.right = true;
+  }
+
+  if (e.key === 'ArrowUp' || e.key === 'w') {
+    keys.gas = true;
+  }
+
+  if (e.key === 'ArrowDown' || e.key === 's') {
+    keys.brake = true;
+  }
 });
 
 window.addEventListener('keyup', (e) => {
-  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
-  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
-  if (e.key === 'ArrowUp' || e.key === 'w') keys.gas = false;
-  if (e.key === 'ArrowDown' || e.key === 's') keys.brake = false;
+  if (e.key === 'ArrowLeft' || e.key === 'a') {
+    keys.left = false;
+  }
+
+  if (e.key === 'ArrowRight' || e.key === 'd') {
+    keys.right = false;
+  }
+
+  if (e.key === 'ArrowUp' || e.key === 'w') {
+    keys.gas = false;
+  }
+
+  if (e.key === 'ArrowDown' || e.key === 's') {
+    keys.brake = false;
+  }
 });
 
 function update(delta) {
@@ -613,26 +732,42 @@ function update(delta) {
     speed -= 1.5 * delta;
   }
 
-  if (keys.brake) speed -= 12 * delta;
+  if (keys.brake) {
+    speed -= 12 * delta;
+  }
 
-  speed = THREE.MathUtils.clamp(speed, 0, 65);
+  speed = THREE.MathUtils.clamp(
+    speed, 0, 65
+  );
 
   steering = 0;
+
   if (keys.left) steering = 1;
   if (keys.right) steering = -1;
 
   if (speed > 0.5) {
-    bus.rotation.y += steering * delta * Math.min(speed / 12, 1.5);
-    bus.position.x += Math.sin(bus.rotation.y) * speed * delta * 0.12;
-    bus.position.z -= Math.cos(bus.rotation.y) * speed * delta * 0.12;
+    bus.rotation.y +=
+      steering * delta * Math.min(speed / 12, 1.5);
+
+    bus.position.x +=
+      Math.sin(bus.rotation.y) * speed * delta * 0.12;
+
+    bus.position.z -=
+      Math.cos(bus.rotation.y) * speed * delta * 0.12;
   }
 
-  // Sinov xaritasi chegarasi
-  bus.position.x = THREE.MathUtils.clamp(bus.position.x, -42, 42);
-  bus.position.z = THREE.MathUtils.clamp(bus.position.z, -48, 48);
+  // Xarita chegaralari
+  bus.position.x = THREE.MathUtils.clamp(
+    bus.position.x, -42, 42
+  );
 
-  document.getElementById('speed').textContent =
-    Math.round(speed) + ' km/h';
+  bus.position.z = THREE.MathUtils.clamp(
+    bus.position.z, -48, 48
+  );
+
+  document.getElementById(
+    'speed'
+  ).textContent = Math.round(speed) + ' km/h';
 
   updateCamera();
 }
@@ -642,10 +777,16 @@ let previousTime = 0;
 function animate(time) {
   requestAnimationFrame(animate);
 
-  const delta = Math.min((time - previousTime) / 1000 || 0, 0.04);
+  const delta = Math.min(
+    (time - previousTime) / 1000 || 0,
+    0.04
+  );
+
   previousTime = time;
 
-  if (ready) update(delta);
+  if (ready) {
+    update(delta);
+  }
 
   renderer.render(scene, camera);
 }
@@ -655,19 +796,38 @@ window.addEventListener('resize', () => {
 
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+
+  renderer.setSize(
+    innerWidth,
+    innerHeight
+  );
 });
 
-async function start() {
+function start() {
   try {
-    setProgress(5, 'Grafika tizimi ishga tushmoqda...');
+    setProgress(
+      5,
+      'Grafika tizimi ishga tushmoqda...'
+    );
+
     createWorld();
-    setProgress(15, 'Xarita tayyorlanmoqda...');
+
+    setProgress(
+      15,
+      'Xarita tayyorlanmoqda...'
+    );
+
     loadBus();
+
     requestAnimationFrame(animate);
+
   } catch (err) {
     console.error(err);
-    showError('O‘yinni ishga tushirishda xatolik: ' + err.message);
+
+    showError(
+      'O‘yinni ishga tushirishda xatolik: ' +
+      err.message
+    );
   }
 }
 
